@@ -103,6 +103,15 @@ dialog::backdrop{background:rgba(10,5,12,.75)}
 .dlg .info{padding:28px;display:flex;flex-direction:column;gap:14px}
 .close{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;border:0;background:var(--bg);color:var(--ink);font-size:22px;cursor:pointer}
 
+.gal{display:flex;flex-direction:column;gap:10px;padding:16px;background:radial-gradient(70% 70% at 50% 60%,#4a2742,var(--bg2))}
+.slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:14px}
+.slides>div{flex:0 0 100%;scroll-snap-align:center;aspect-ratio:4/3;display:grid;place-items:center}
+.slides img{width:100%;height:100%;object-fit:contain}
+.thumbs{display:flex;gap:8px;overflow-x:auto}
+.thumbs button{flex:none;width:64px;height:48px;padding:0;border:2px solid transparent;border-radius:8px;background:var(--bg);cursor:pointer;overflow:hidden}
+.thumbs button.on{border-color:var(--rose)}
+.thumbs img{width:100%;height:100%;object-fit:cover}
+
 @media(max-width:760px){
   .hero .wrap,.contact .wrap,.dlg{grid-template-columns:1fr}
   .hero .wrap{min-height:0;padding-top:12px}
@@ -264,7 +273,16 @@ const laptop = (col = "#b9bcc4") => { const k = "g" + (uid++); return `
   <rect x="80" y="208" width="240" height="20" rx="3" fill="#000" opacity=".22"/>
   <rect x="168" y="232" width="64" height="10" rx="3" fill="#000" opacity=".18"/>
 </svg>`; };
-const visuel = p => p.photo ? `<img src="${esc(p.photo)}" alt="${esc(p.marque + " " + p.modele)}" loading="lazy">` : laptop(p.couleur);
+const listePhotos = p => (p.photos && p.photos.length) ? p.photos : (p.photo ? [p.photo] : []);
+const visuel = p => { const ph = listePhotos(p); return ph.length ? `<img src="${esc(ph[0])}" alt="${esc(p.marque + " " + p.modele)}" loading="lazy">` : laptop(p.couleur); };
+const galerie = p => {
+  const ph = listePhotos(p);
+  if (ph.length < 2) return `<div class="pic">${visuel(p)}</div>`;
+  return `<div class="gal">
+    <div class="slides" id="slides">${ph.map((s, i) => `<div><img src="${esc(s)}" alt="Photo ${i + 1}"></div>`).join("")}</div>
+    <div class="thumbs">${ph.map((s, i) => `<button data-i="${i}" class="${i ? "" : "on"}" aria-label="Photo ${i + 1}"><img src="${esc(s)}" alt=""></button>`).join("")}</div>
+  </div>`;
+};
 
 // Liens WhatsApp généraux
 const general = waLink("Bonjour, j'ai vu votre site PC Market et j'aimerais des informations.");
@@ -317,7 +335,7 @@ const dlg = $("#dlg");
 function openPc(id) {
   const p = PCS.find(x => x.id === id); if (!p) return;
   $("#dlgBody").innerHTML = `
-    <div class="pic">${visuel(p)}</div>
+    ${galerie(p)}
     <div class="info">
       <span class="tag ${p.vendu ? "sold" : ""}" style="position:static;align-self:flex-start">${p.vendu ? "Vendu" : esc(p.etat)}</span>
       <h2 style="font-size:30px">${esc(p.marque)} ${esc(p.modele)}</h2>
@@ -332,6 +350,15 @@ function openPc(id) {
       : `<a class="btn wa" href="${waLink(msgPc(p))}" target="_blank" rel="noopener">Commander sur WhatsApp</a>`}
     </div>`;
   dlg.showModal();
+  const sl = $("#slides");
+  if (sl) {
+    const btns = document.querySelectorAll(".thumbs button");
+    btns.forEach(b => b.addEventListener("click", () => sl.scrollTo({ left: sl.clientWidth * Number(b.dataset.i), behavior: "smooth" })));
+    sl.addEventListener("scroll", () => {
+      const i = Math.round(sl.scrollLeft / sl.clientWidth);
+      btns.forEach((b, k) => b.classList.toggle("on", k === i));
+    });
+  }
 }
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-id]"); if (t) openPc(Number(t.dataset.id));
